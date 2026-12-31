@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Clicker — Rebalanced Economy & Boss</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b241d; color: #f8fafc; height: 100vh; width: 100vw;
+      overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+      position: relative; transition: background .35s ease;
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+    }
+    body.boss-bg { background: #2a0b12 !important; background-image: none !important; }
+
+    /* HUD */
+    .hud-top {
+      position: relative; z-index: 35; width: 100%; max-width: 1220px; margin: 0 auto;
+      padding: 14px 20px; display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: start;
+    }
+
+    .gear-wrap { position: relative; }
+    .gear-btn {
+      width: 52px; height: 52px; border-radius: 16px; border: 1px solid rgba(52,211,153,.45);
+      background: rgba(15,23,42,.92); color: #6ee7b7; font-size: 24px; cursor: pointer;
+      transition: transform .25s ease;
+    }
+    .gear-btn.open { transform: rotate(90deg); }
+
+    .player-popover {
+      position: absolute; top: 62px; left: 0; width: 320px;
+      background: rgba(15,23,42,.98); border: 1px solid rgba(52,211,153,.45); border-radius: 18px;
+      padding: 14px; box-shadow: 0 18px 40px rgba(0,0,0,.65);
+      display: none; flex-direction: column; gap: 10px; z-index: 80;
+    }
+    .player-popover.open { display: flex; }
+    .p-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .p-title { font-size: 13px; font-weight: 800; color: #6ee7b7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p-time { font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .p-ctrls { display: flex; gap: 8px; justify-content: center; }
+    .p-btn { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,.28); border-radius: 10px; padding: 6px 14px; cursor: pointer; font-size: 14px; }
+    .p-btn:active { transform: scale(.94); }
+    .p-slider { width: 100%; accent-color: #10b981; cursor: pointer; }
+    .p-vol-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #cbd5e1; }
+    .p-note { font-size: 11px; color: #94a3b8; line-height: 1.35; }
+
+    /* Прогресс уровня */
+    .level-box {
+      background: rgba(15,23,42,.88); border: 1px solid rgba(52,211,153,.35); border-radius: 16px;
+      padding: 10px 16px;
+    }
+    .level-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+    .lvl-track { width: 100%; height: 14px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .lvl-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #10b981, #34d399); transition: width .12s linear; }
+    .lvl-actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; justify-content: space-between; font-size: 12px; color: #cbd5e1; flex-wrap: wrap; }
+    .lvl-bonus-preview { color: #38bdf8; font-weight: 700; }
+    .next-lvl-btn {
+      padding: 6px 14px; border-radius: 10px; border: none; font-weight: 800; cursor: pointer;
+      background: #2563eb; color: #fff; display: none;
+      box-shadow: 0 0 14px rgba(37,99,235,.45);
+    }
+    .next-lvl-btn.ready { display: inline-block; }
+    .next-lvl-btn:active { transform: scale(.96); }
+
+    .rebirth-btn {
+      background: #1e293b; color: #64748b; border: 1px solid rgba(251,191,36,.35);
+      padding: 10px 14px; border-radius: 12px; cursor: not-allowed; font-size: 13px; font-weight: 800;
+    }
+    .rebirth-btn.ready { background: #d97706; color: #fff; cursor: pointer; }
+
+    /* Миссии слева с анимациями обновления и завершения */
+    .missions-panel {
+      position: fixed; left: 16px; top: 50%; transform: translateY(-50%); width: 245px;
+      background: rgba(15,23,42,.92); border: 1px solid rgba(56,189,248,.35); border-radius: 18px;
+      padding: 12px; z-index: 25; display: flex; flex-direction: column; gap: 8px;
+    }
+    .missions-panel h3 { font-size: 13px; color: #7dd3fc; }
+    .mission-card {
+      background: rgba(30,41,59,.9); border: 1px solid rgba(148,163,184,.2); border-radius: 12px;
+      padding: 9px 10px; font-size: 12px; transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    }
+    .mission-card.refresh { animation: missionRefresh .38s ease-out; }
+    .mission-card.claiming { animation: missionClaim .28s ease-in forwards; pointer-events: none; }
+    @keyframes missionRefresh {
+      0% { opacity: 0; transform: translateX(-14px) scale(.96); border-color: #38bdf8; background: rgba(14,116,144,.45); }
+      60% { opacity: 1; transform: translateX(3px) scale(1.02); border-color: #7dd3fc; }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes missionClaim {
+      0% { opacity: 1; transform: scale(1); border-color: #38bdf8; background: rgba(12,74,110,.9); }
+      45% { opacity: 1; transform: scale(1.05); border-color: #bae6fd; }
+      100% { opacity: 0; transform: translateX(24px) scale(.92); }
+    }
+    .mission-title { font-weight: 700; color: #f8fafc; }
+    .mission-sub { color: #94a3b8; font-size: 11px; margin-top: 2px; }
+    .mission-claim {
+      margin-top: 6px; width: 100%; padding: 6px 8px; border-radius: 8px; border: none;
+      background: #38bdf8; color: #082f49; font-weight: 800; font-size: 11px; cursor: pointer;
+      transition: transform .1s ease, background .15s ease;
+    }
+    .mission-claim:active { transform: scale(.94); }
+
+    /* Счёт */
+    .score-header { position: relative; z-index: 20; text-align: center; pointer-events: none; }
+    .score-display { font-size: clamp(38px, 5.5vw, 60px); font-weight: 900; color: #a7f3d0; text-shadow: 0 4px 18px rgba(0,0,0,.65); }
+    .stats-row { display: inline-flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; font-size: 13px; background: rgba(15,23,42,.82); padding: 5px 16px; border-radius: 999px; border: 1px solid rgba(52,211,153,.25); }
+    .stats-row strong { color: #6ee7b7; }
+
+    /* Сцена */
+    .main-stage { position: relative; z-index: 15; flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; }
+    .entities-layer { position: fixed; inset: 0; pointer-events: none; z-index: 22; overflow: hidden; }
+
+    /* 3D кнопка */
+    .button-platform { position: relative; width: 300px; height: 190px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .btn-socket { position: absolute; width: 280px; height: 138px; bottom: 8px; border-radius: 50%; background: #1e293b; border: 3px solid #334155; box-shadow: 0 24px 36px rgba(0,0,0,.75); pointer-events: none; }
+    .real-btn { position: relative; width: 244px; height: 118px; transform: translateY(-34px); transition: transform .05s ease; pointer-events: none; }
+    .real-btn-side { position: absolute; inset: 0; top: 12px; height: 132px; border-radius: 50%; background: #047857; transition: height .05s ease, background .25s ease; }
+    .real-btn-top {
+      position: absolute; inset: 0; border-radius: 50%; background: #10b981;
+      box-shadow: inset 0 8px 14px rgba(255,255,255,.35), 0 0 22px rgba(16,185,129,.35);
+      transition: background .25s ease;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .btn-emblem {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .button-platform.held .real-btn { transform: translateY(-2px); }
+    .button-platform.held .real-btn-side { height: 100px; }
+
+    /* Обычный курсор-стрелка ВНИЗ */
+    .hand-actor {
+      position: absolute; left: 50%; top: 50%; width: 84px; height: 104px;
+      margin-left: -42px; margin-top: -178px; pointer-events: none; z-index: 28;
+      transform-origin: 50% 85%; transform: translate3d(0, 0, 0);
+      transition: transform .045s ease-out; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .6));
+      animation: arrowIdleHover 1.25s ease-in-out infinite;
+    }
+    .button-platform.held .hand-actor { animation: none; transform: translate3d(0, 42px, 0) scale(0.94); }
+    .hand-actor.hit { animation: quickTap .09s cubic-bezier(.2, .9, .3, 1); }
+    @keyframes arrowIdleHover {
+      0%, 100% { transform: translate3d(0, -10px, 0); }
+      50% { transform: translate3d(0, 4px, 0); }
+    }
+    @keyframes quickTap {
+      0% { transform: translate3d(0, 0, 0); }
+      40% { transform: translate3d(0, 42px, 0) scale(0.93); }
+      100% { transform: translate3d(0, 0, 0); }
+    }
+
+    /* Босс 25 лвл */
+    .boss-3d-wrap { display: none; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; }
+    .boss-3d-wrap.active { display: flex; }
+    .boss-timer {
+      font-size: 22px; font-weight: 900; color: #fecaca;
+      background: rgba(127, 29, 29, 0.85); padding: 4px 16px; border-radius: 999px;
+      border: 2px solid #f87171; font-variant-numeric: tabular-nums;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
+    }
+    .boss-hp-bar { width: 300px; height: 20px; background: #1e293b; border-radius: 999px; overflow: hidden; border: 2px solid #f87171; position: relative; }
+    .boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #ef4444); transition: width .12s linear; }
+    .boss-hp-text { font-size: 12px; font-weight: 800; color: #fee2e2; }
+    .boss-3d-char { width: 160px; height: 200px; animation: bossFloat 1.5s ease-in-out infinite; filter: drop-shadow(0 0 24px rgba(220,38,38,.5)); }
+    @keyframes bossFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+    /* Катсцена босса */
+    .cutscene-overlay {
+      position: fixed; inset: 0; z-index: 200; background: radial-gradient(circle, #450a0a 0%, #000000 85%);
+      display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      padding: 20px; opacity: 0; pointer-events: none; transition: opacity .35s ease;
+    }
+    .cutscene-overlay.active { display: flex; opacity: 1; pointer-events: all; }
+    .cutscene-title {
+      font-size: clamp(32px, 6vw, 64px); font-weight: 900; color: #ef4444;
+      letter-spacing: 2px; text-transform: uppercase;
+      text-shadow: 0 0 30px rgba(239, 68, 68, 0.9);
+      animation: pulseWarn .6s ease-in-out infinite alternate;
+    }
+    .cutscene-sub { font-size: clamp(16px, 2.5vw, 24px); color: #fecaca; margin-top: 12px; font-weight: 700; }
+    @keyframes pulseWarn {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    /* Модалка перерождения */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 190; background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-card {
+      width: min(94vw, 440px); background: #0f172a; border: 2px solid #f59e0b; border-radius: 22px;
+      padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.75); color: #f8fafc;
+    }
+    .modal-card h2 { color: #fbbf24; font-size: 22px; margin-bottom: 10px; }
+    .modal-card p { font-size: 14px; color: #cbd5e1; line-height: 1.45; margin-bottom: 10px; }
+    .modal-box {
+      background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 14px; padding: 12px; margin: 12px 0; font-size: 13px; line-height: 1.6;
+    }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .modal-btn { flex: 1; padding: 11px 14px; border-radius: 12px; border: none; font-weight: 800; font-size: 14px; cursor: pointer; }
+    .modal-btn.cancel { background: #334155; color: #e2e8f0; }
+    .modal-btn.confirm { background: #d97706; color: #fff; box-shadow: 0 0 18px rgba(217,119,6,.45); }
+
+    /* Птицы и люди */
+    .bird-walker { position: fixed; width: 48px; height: 48px; pointer-events: none; z-index: 25; transition: left .85s ease-in-out, top .85s ease-in-out, transform .2s ease; }
+    .bird-walker.peck { transform: rotate(28deg) scale(1.1); }
+    .human-walker { position: fixed; width: 46px; height: 70px; pointer-events: none; z-index: 24; transition: left .9s linear, top .45s ease-in-out; }
+    .step-anim { animation: stepBob .32s ease-in-out infinite alternate; }
+    @keyframes stepBob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+
+    /* Всплывающие цифры */
+    .float-txt { position: fixed; font-size: 20px; font-weight: 900; color: #a7f3d0; pointer-events: none; animation: floatUp .75s ease-out forwards; z-index: 120; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+    @keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-62px) scale(1.2); } }
+
+    /* Нижняя панель */
+    .bottom-bar { position: relative; z-index: 35; padding: 0 20px 18px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .action-pill { border: none; padding: 12px 24px; border-radius: 999px; font-size: 15px; font-weight: 800; cursor: pointer; }
+    .shop-btn { background: #10b981; color: #022c22; }
+    .styles-btn { background: #0284c7; color: #fff; }
+    .boss-gate-btn { background: #1e293b; color: #94a3b8; border: 1px solid rgba(248,113,113,.35); padding: 12px 22px; border-radius: 999px; font-size: 14px; font-weight: 800; cursor: not-allowed; }
+    .boss-gate-btn.unlocked { background: #dc2626; color: #fff; cursor: pointer; }
+
+    /* Выдвижные панели */
+    .drawer {
+      position: fixed; left: 50%; bottom: 0; transform: translate(-50%, 106%); width: min(94vw, 540px); max-height: 70vh;
+      background: rgba(15,23,42,.98); border: 1px solid rgba(56,189,248,.4); border-bottom: none; border-radius: 24px 24px 0 0;
+      padding: 18px 20px 24px; z-index: 75; transition: transform .26s ease; display: flex; flex-direction: column;
+    }
+    .drawer.open { transform: translate(-50%, 0); }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .tabs-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab-btn { flex: 1; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(148,163,184,.25); background: #1e293b; color: #cbd5e1; font-weight: 800; font-size: 13px; cursor: pointer; }
+    .tab-btn.active { background: #7c3aed; color: #fff; border-color: #a78bfa; }
+    .col-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .item-card {
+      background: #1e293b; border: 1px solid rgba(148,163,184,.25); border-radius: 14px;
+      padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      color: #fff; text-align: left; width: 100%; transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+    .item-card.can-buy {
+      background: #0c4a6e !important; border: 2px solid #38bdf8 !important;
+      box-shadow: 0 0 18px rgba(56, 189, 248, .42); cursor: pointer;
+    }
+    .item-card.can-buy .item-cost { color: #bae6fd; }
+    .item-card.owned { background: #1e293b; border-color: #38bdf8; color: #cbd5e1; cursor: default; }
+    .item-card.locked { background: #1e293b; opacity: .55; cursor: not-allowed; }
+    .item-cost { font-size: 14px; font-weight: 800; color: #7dd3fc; white-space: nowrap; }
+    .bg-choice.active { border-color: #a78bfa; background: #312e81; }
+  </style>
+</head>
+<body>
+  <!-- Катсцена босса -->
+  <div class="cutscene-overlay" id="bossCutscene">
+    <div class="cutscene-title">ВНИМАНИЕ: БОСС 25 LVL</div>
+    <div class="cutscene-sub">120 000 HP • У тебя есть ровно 60 секунд!</div>
+  </div>
+
+  <!-- Модалка подтверждения перерождения -->
+  <div class="modal-overlay" id="rebirthModal">
+    <div class="modal-card">
+      <h2>Подтвердить перерождение?</h2>
+      <p>Все текущие монеты, уровни, улучшения, стили и прогресс босса будут <strong>сброшены</strong>.</p>
+      <div class="modal-box" id="rebirthModalInfo"></div>
+      <div class="modal-actions">
+        <button class="modal-btn cancel" id="rebirthCancelBtn" type="button">Отмена</button>
+        <button class="modal-btn confirm" id="rebirthConfirmBtn" type="button">Переродиться</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-top">
+    <div class="gear-wrap">
+      <button class="gear-btn" id="gearBtn" title="Плеер">⚙</button>
+      <div class="player-popover" id="playerPopover">
+        <div class="p-head">
+          <div class="p-title" id="trackTitle">♪ Funky 112 BPM</div>
+          <div class="p-time" id="trackTime">0:00 / 3:00</div>
+        </div>
+        <div class="p-ctrls">
+          <button class="p-btn" id="prevTrack" type="button">⏮</button>
+          <button class="p-btn" id="playPauseBtn" type="button">⏸</button>
+          <button class="p-btn" id="nextTrack" type="button">⏭</button>
+        </div>
+        <input type="range" id="seekBar" class="p-slider" min="0" max="180" value="0">
+        <div class="p-vol-row">
+          <span>🔊</span>
+          <input type="range" id="volBar" class="p-slider" min="0" max="100" value="45">
+        </div>
+        <div class="p-note">Музыка включена с старта (подхватывается при первом касании). Свой MP3 можно вписать в <code>src</code>.</div>
+      </div>
+    </div>
+
+    <div class="level-box">
+      <div class="level-top">
+        <span id="lvlTitle">Уровень 1</span>
+        <span id="rebirthBonus">Перерождений: 0 (+0%)</span>
+      </div>
+      <div class="lvl-track"><div class="lvl-fill" id="lvlFill"></div></div>
+      <div class="lvl-actions">
+        <span id="lvlProgText">0 / 150</span>
+        <span class="lvl-bonus-preview" id="lvlBonusPreview">Бонус +10%: +0</span>
+        <button class="next-lvl-btn" id="nextLvlBtn">След. уровень → (+0)</button>
+      </div>
+    </div>
+
+    <button class="rebirth-btn" id="rebirthBtn" disabled>Перерождение</button>
+  </div>
+
+  <aside class="missions-panel">
+    <h3>Миссии</h3>
+    <div id="missionsList"></div>
+  </aside>
+
+  <div class="score-header">
+    <div class="score-display" id="score">0</div>
+    <div class="stats-row">
+      <span>Клик: <strong id="cpc">1</strong></span>
+      <span>АФК: <strong id="cps">0</strong>/с</span>
+      <span>Стили: <strong id="styleBonusTxt">0% клик / 0% АФК</strong></span>
+    </div>
+  </div>
+
+  <div class="main-stage">
+    <div class="entities-layer" id="entitiesLayer"></div>
+    <div class="button-platform" id="coreBtn">
+      <div class="btn-socket"></div>
+      <div class="real-btn">
+        <div class="real-btn-side"></div>
+        <div class="real-btn-top"><div class="btn-emblem" id="btnEmblem"></div></div>
+      </div>
+      <div class="hand-actor" id="handActor"></div>
+    </div>
+
+    <div class="boss-3d-wrap" id="bossWrap">
+      <div style="font-weight:900;color:#fca5a5;">БОСС 25 LVL</div>
+      <div class="boss-timer" id="bossTimer">01:00</div>
+      <div class="boss-hp-bar"><div class="boss-hp-fill" id="bossHpFill"></div></div>
+      <div class="boss-hp-text" id="bossHpText">120 000 / 120 000</div>
+      <svg class="boss-3d-char" id="bossChar" viewBox="0 0 160 200">
+        <ellipse cx="80" cy="186" rx="46" ry="10" fill="rgba(0,0,0,.55)"/>
+        <rect x="52" y="132" width="20" height="48" rx="8" fill="#450a0a"/>
+        <rect x="88" y="132" width="20" height="48" rx="8" fill="#7f1d1d"/>
+        <rect x="38" y="64" width="84" height="74" rx="18" fill="#dc2626" stroke="#fecaca" stroke-width="2.5"/>
+        <rect x="14" y="72" width="22" height="58" rx="10" fill="#ef4444"/>
+        <rect x="124" y="72" width="22" height="58" rx="10" fill="#991b1b"/>
+        <circle cx="80" cy="36" r="28" fill="#fca5a5" stroke="#7f1d1d" stroke-width="3"/>
+        <circle cx="70" cy="35" r="5" fill="#0f172a"/>
+        <circle cx="92" cy="35" r="5" fill="#0f172a"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="action-pill shop-btn" id="shopToggleBtn">Улучшения</button>
+    <button class="action-pill styles-btn" id="stylesToggleBtn">Фоны и кнопки</button>
+    <button class="boss-gate-btn" id="bossGateBtn" disabled>Откроется на 25 лвл</button>
+  </div>
+
+  <div class="drawer" id="shopDrawer">
+    <div class="drawer-head">
+      <h2>Улучшения</h2>
+      <button class="p-btn" id="closeShop">✕</button>
+    </div>
+    <div class="col-list" id="shopList"></div>
+  </div>
+
+  <div class="drawer" id="stylesDrawer">
+    <div class="drawer-head">
+      <h2>Фоны и кнопки</h2>
+      <button class="p-btn" id="closeStyles">✕</button>
+    </div>
+    <div class="tabs-row" id="styleTabs">
+      <button class="tab-btn active" data-tab="buy">Покупка</button>
+      <button class="tab-btn" data-tab="extra" id="extraTabBtn" style="display:none;">Дополнительно</button>
+    </div>
+    <div class="col-list" id="stylesList"></div>
+    <div class="col-list" id="extraList" style="display:none;"></div>
+  </div>
+
+  <script>
+    const svgToUrl = (svg) => `url("data:image/svg+xml;utf8,${encodeURIComponent(svg.trim())}")`;
+
+    // Встроенные SVG-фоны
+    const bgHusky = svgToUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0b1f3a"/><stop offset="100%" stop-color="#1e3a5f"/>
+          </linearGradient>
+        </defs>
+        <rect width="1200" height="800" fill="url(#sky)"/>
+        <circle cx="180" cy="140" r="2" fill="#fff"/><circle cx="340" cy="90" r="3" fill="#fff"/>
+        <circle cx="960" cy="150" r="2.5" fill="#fff"/><circle cx="1080" cy="220" r="2" fill="#fff"/>
+        <circle cx="260" cy="260" r="2" fill="#bae6fd"/><circle cx="880" cy="90" r="2" fill="#bae6fd"/>
+        <polygon points="0,800 280,460 560,800" fill="#172554"/>
+        <polygon points="620,800 940,420 1200,800" fill="#1e293b"/>
+        <!-- Голова Хаски -->
+        <g transform="translate(600, 440)">
+          <polygon points="-145,-120 -95,-250 -20,-165" fill="#334155"/>
+          <polygon points="-125,-135 -95,-215 -45,-160" fill="#e2e8f0"/>
+          <polygon points="145,-120 95,-250 20,-165" fill="#334155"/>
+          <polygon points="125,-135 95,-215 45,-160" fill="#e2e8f0"/>
+          <ellipse cx="0" cy="0" rx="175" ry="155" fill="#475569"/>
+          <path d="M-125,-40 Q-70,-120 0,-60 Q70,-120 125,-40 Q150,70 0,145 Q-150,70 -125,-40 Z" fill="#f8fafc"/>
+          <ellipse cx="-62" cy="-18" rx="22" ry="18" fill="#38bdf8" stroke="#0f172a" stroke-width="5"/>
+          <circle cx="-62" cy="-18" r="8" fill="#0f172a"/>
+          <circle cx="-67" cy="-23" r="4" fill="#fff"/>
+          <ellipse cx="62" cy="-18" rx="22" ry="18" fill="#38bdf8" stroke="#0f172a" stroke-width="5"/>
+          <circle cx="62" cy="-18" r="8" fill="#0f172a"/>
+          <circle cx="57" cy="-23" r="4" fill="#fff"/>
+          <path d="M-24,42 Q0,26 24,42 Q20,66 0,72 Q-20,66 -24,42 Z" fill="#0f172a"/>
+          <path d="M-38,90 Q0,112 38,90" fill="none" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+        </g>
+      </svg>
+    `);
+
+    const bgTroll = svgToUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+        <defs>
+          <radialGradient id="trBg" cx="50%" cy="50%" r="70%">
+            <stop offset="0%" stop-color="#3b1d5e"/><stop offset="100%" stop-color="#12091f"/>
+          </radialGradient>
+        </defs>
+        <rect width="1200" height="800" fill="url(#trBg)"/>
+        <!-- Мемные лучи -->
+        <g opacity="0.12" stroke="#c084fc" stroke-width="24">
+          <line x1="600" y1="400" x2="0" y2="0"/><line x1="600" y1="400" x2="1200" y2="0"/>
+          <line x1="600" y1="400" x2="0" y2="800"/><line x1="600" y1="400" x2="1200" y2="800"/>
+          <line x1="600" y1="400" x2="600" y2="0"/><line x1="600" y1="400" x2="600" y2="800"/>
+        </g>
+        <!-- Стилизованный Троллфейс -->
+        <g transform="translate(600, 410)">
+          <path d="M-210,-15 C-220,-135 -110,-195 25,-185 C155,-175 235,-105 225,20 C215,140 120,185 -15,180 C-145,175 -200,95 -210,-15 Z"
+                fill="#ffffff" stroke="#0f172a" stroke-width="10"/>
+          <!-- Брови -->
+          <path d="M-135,-85 Q-75,-125 -15,-75" fill="none" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+          <path d="M25,-80 Q95,-125 155,-70" fill="none" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+          <!-- Глаза с ухмылкой -->
+          <ellipse cx="-70" cy="-48" rx="34" ry="18" fill="#fff" stroke="#0f172a" stroke-width="7"/>
+          <circle cx="-62" cy="-48" r="8" fill="#0f172a"/>
+          <ellipse cx="90" cy="-45" rx="38" ry="19" fill="#fff" stroke="#0f172a" stroke-width="7"/>
+          <circle cx="98" cy="-45" r="8" fill="#0f172a"/>
+          <!-- Нос -->
+          <path d="M8,-20 Q30,22 -6,34" fill="none" stroke="#0f172a" stroke-width="7" stroke-linecap="round"/>
+          <!-- Огромная тролль-улыбка -->
+          <path d="M-162,25 C-120,145 145,145 178,12 C95,62 -85,62 -162,25 Z"
+                fill="#ffffff" stroke="#0f172a" stroke-width="9" stroke-linejoin="round"/>
+          <path d="M-148,55 Q12,92 162,48" fill="none" stroke="#0f172a" stroke-width="6"/>
+          <line x1="-88" y1="45" x2="-88" y2="95" stroke="#0f172a" stroke-width="6"/>
+          <line x1="-30" y1="54" x2="-30" y2="108" stroke="#0f172a" stroke-width="6"/>
+          <line x1="30" y1="56" x2="30" y2="108" stroke="#0f172a" stroke-width="6"/>
+          <line x1="90" y1="48" x2="90" y2="96" stroke="#0f172a" stroke-width="6"/>
+        </g>
+      </svg>
+    `);
+
+    const bgJet = svgToUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+        <defs>
+          <linearGradient id="jetSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1c1104"/><stop offset="55%" stop-color="#45270b"/><stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+        </defs>
+        <rect width="1200" height="800" fill="url(#jetSky)"/>
+        <circle cx="930" cy="210" r="85" fill="#fde68a" opacity="0.22"/>
+        <circle cx="930" cy="210" r="52" fill="#fef08a" opacity="0.45"/>
+        <!-- Облака -->
+        <g fill="#fef3c7" opacity="0.18">
+          <ellipse cx="220" cy="640" rx="260" ry="60"/><ellipse cx="640" cy="690" rx="340" ry="70"/>
+          <ellipse cx="1020" cy="620" rx="240" ry="55"/>
+        </g>
+        <!-- Частный самолёт -->
+        <g transform="translate(560, 360) rotate(-8)">
+          <!-- Хвостовой киль -->
+          <polygon points="-240,-10 -310,-120 -250,-120 -170,-18" fill="#fef3c7" stroke="#78350f" stroke-width="4"/>
+          <!-- Крыло дальнее -->
+          <polygon points="-40,-20 90,-95 140,-95 40,-18" fill="#cbd5e1"/>
+          <!-- Фюзеляж -->
+          <path d="M-260,0 C-180,-38 110,-42 240,-8 C285,4 300,18 245,28 C110,48 -180,38 -260,0 Z"
+                fill="#ffffff" stroke="#78350f" stroke-width="4"/>
+          <!-- Золотая полоса -->
+          <path d="M-230,6 Q40,18 250,12" fill="none" stroke="#f59e0b" stroke-width="8"/>
+          <!-- Окна -->
+          <g fill="#0f172a">
+            <rect x="-120" y="-16" width="18" height="14" rx="5"/>
+            <rect x="-85" y="-16" width="18" height="14" rx="5"/>
+            <rect x="-50" y="-16" width="18" height="14" rx="5"/>
+            <rect x="-15" y="-16" width="18" height="14" rx="5"/>
+            <rect x="20" y="-16" width="18" height="14" rx="5"/>
+            <rect x="55" y="-16" width="18" height="14" rx="5"/>
+            <rect x="90" y="-16" width="18" height="14" rx="5"/>
+          </g>
+          <!-- Кабина -->
+          <path d="M170,-18 L230,-6 L210,8 L165,2 Z" fill="#0ea5e9" stroke="#0f172a" stroke-width="3"/>
+          <!-- Крыло ближнее -->
+          <polygon points="-30,10 130,115 185,105 55,14" fill="#f8fafc" stroke="#78350f" stroke-width="4"/>
+          <!-- Турбина -->
+          <rect x="-210" y="-34" width="66" height="24" rx="10" fill="#e2e8f0" stroke="#78350f" stroke-width="3"/>
+        </g>
+      </svg>
+    `);
+
+    // SVG-эмблемы для кнопок
+    const emblemBitcoin = `<svg viewBox="0 0 120 72" width="120" height="72">
+      <circle cx="60" cy="36" r="28" fill="#f59e0b" stroke="#fef3c7" stroke-width="4"/>
+      <text x="60" y="48" text-anchor="middle" font-size="38" font-weight="900" fill="#ffffff" font-family="Arial, sans-serif">₿</text>
+    </svg>`;
+
+    const emblemDollar = `<svg viewBox="0 0 120 72" width="120" height="72">
+      <circle cx="60" cy="36" r="28" fill="#16a34a" stroke="#dcfce7" stroke-width="4"/>
+      <text x="60" y="49" text-anchor="middle" font-size="40" font-weight="900" fill="#ffffff" font-family="Arial, sans-serif">$</text>
+    </svg>`;
+
+    const emblemEarth = `<svg viewBox="0 0 120 72" width="120" height="72">
+      <circle cx="60" cy="36" r="28" fill="#0284c7" stroke="#bae6fd" stroke-width="4"/>
+      <path d="M44,24 Q58,18 66,28 Q74,34 62,42 Q50,48 42,38 Z" fill="#22c55e"/>
+      <path d="M68,46 Q78,42 82,52 Q72,58 64,54 Z" fill="#22c55e"/>
+      <path d="M42,46 Q48,54 54,52 Q48,58 40,52 Z" fill="#22c55e"/>
+    </svg>`;
+
+    const state = {
+      score: 0, totalClicks: 0, totalBuys: 0,
+      baseCpc: 1, baseCps: 0,
+      level: 1, levelProgress: 0, levelGoal: 150, levelReady: false,
+      bossDefeated: false, bossActive: false, bossHp: 120000, bossMaxHp: 120000,
+      bossTimeLeft: 60, bossCooldownLeft: 0,
+      rebirths: 0, held: false,
+      selectedBgId: null, activeStyleTab: 'buy',
+      upgrades: [
+        { id: 'u0', name: 'Молот', desc: '+2 к клику', type: 'click', power: 2, cost: 20, mult: 1.32, level: 0 },
+        { id: 'u1', name: 'Птицы', desc: '+2/с • летают и клюют кнопку', type: 'auto', power: 2, cost: 65, mult: 1.35, level: 0 },
+        { id: 'u2', name: 'Пешеходы', desc: '+7/с • ходят и наступают', type: 'auto', power: 7, cost: 240, mult: 1.38, level: 0 },
+        { id: 'u3', name: 'Супер-молот', desc: '+18 к клику', type: 'click', power: 18, cost: 900, mult: 1.4, level: 0 },
+        { id: 'u4', name: 'Турбо-стая', desc: '+45/с', type: 'auto', power: 45, cost: 3400, mult: 1.42, level: 0 },
+        { id: 'u5', name: 'Ядро удара', desc: '+110 к клику', type: 'click', power: 110, cost: 12000, mult: 1.45, level: 0 }
+      ],
+      styles: [
+        { id: 's1', name: 'Хаски и Биткоин', desc: 'Фон с Хаски (+15% АФК) • Кнопка с ₿ (+15% клик)', cost: 1000, bgColor: '#0f2942', bgImage: bgHusky, btnColor: '#38bdf8', sideColor: '#0369a1', emblem: emblemBitcoin, bgBonus: 0.15, btnBonus: 0.15, bought: false },
+        { id: 's2', name: 'Троллфейс и Доллар', desc: 'Фон с Троллфейсом (+30% АФК) • Кнопка с $ (+30% клик)', cost: 25000, bgColor: '#2a1647', bgImage: bgTroll, btnColor: '#c084fc', sideColor: '#7e22ce', emblem: emblemDollar, bgBonus: 0.30, btnBonus: 0.30, bought: false },
+        { id: 's3', name: 'Самолёт и Земля', desc: 'Частный самолёт (+50% АФК) • Планета Земля (+50% клик)', cost: 250000, bgColor: '#3b240b', bgImage: bgJet, btnColor: '#fbbf24', sideColor: '#b45309', emblem: emblemEarth, bgBonus: 0.50, btnBonus: 0.50, bought: false }
+      ],
+      missions: [
+        { id: 'm1', kind: 'clicks', target: 30, reward: 25, baseReward: 25 },
+        { id: 'm2', kind: 'buys', target: 3, reward: 65, baseReward: 65 },
+        { id: 'm3', kind: 'level', target: 3, reward: 140, baseReward: 140 }
+      ]
+    };
+
+    function getRebirthMult() { return 1 + state.rebirths * 1; } // +100% за каждое перерождение
+    function getBestOwnedStyle() {
+      const owned = state.styles.filter(s => s.bought);
+      return owned.length ? owned[owned.length - 1] : null;
+    }
+    function getEffectiveCpc() {
+      const best = getBestOwnedStyle();
+      return Math.max(1, Math.round(state.baseCpc * (best ? 1 + best.btnBonus : 1) * getRebirthMult()));
+    }
+    function getEffectiveCps() {
+      const best = getBestOwnedStyle();
+      return state.baseCps * (best ? 1 + best.bgBonus : 1) * getRebirthMult();
+    }
+
+    function getNextLevelBonus() {
+      return Math.floor(state.score * 0.10);
+    }
+
+    // Умный расчёт награды за миссии: вначале скромно (как раньше), потом растёт под реальный доход
+    function calcMissionReward(m) {
+      const cps = getEffectiveCps();
+      const cpc = getEffectiveCpc();
+      const incomeRate = Math.max(1, cps + cpc * 1.5);
+      const secMult = m.kind === 'clicks' ? 8 : (m.kind === 'buys' ? 10 : 12);
+      const scaled = Math.floor(incomeRate * secMult);
+      return Math.max(m.baseReward, scaled);
+    }
+
+    function renderHand() {
+      const hLvl = state.upgrades[0].level + state.upgrades[3].level * 2 + state.upgrades[5].level * 3;
+      const el = document.getElementById('handActor');
+      if (hLvl === 0) {
+        el.innerHTML = `<svg viewBox="0 0 84 104" width="84" height="104">
+          <path d="M42 96 L14 54 L30 54 L30 10 L54 10 L54 54 L70 54 Z"
+                fill="#ffffff" stroke="#0f172a" stroke-width="6" stroke-linejoin="round"/>
+        </svg>`;
+      } else {
+        const headColor = hLvl >= 8 ? '#38bdf8' : (hLvl >= 4 ? '#facc15' : '#d97706');
+        el.innerHTML = `<svg viewBox="0 0 120 136" width="104" height="118">
+          <rect x="53" y="8" width="14" height="72" rx="6" fill="#78350f" stroke="#451a03" stroke-width="2.5"/>
+          <rect x="22" y="74" width="76" height="42" rx="10" fill="${headColor}" stroke="#0f172a" stroke-width="3"/>
+          <rect x="37" y="24" width="46" height="32" rx="12" fill="#f3c699" stroke="#7c4a24" stroke-width="3"/>
+        </svg>`;
+      }
+    }
+
+    function applyVisualStyles() {
+      const best = getBestOwnedStyle();
+      if (best && !state.selectedBgId) state.selectedBgId = best.id;
+      const chosenBg = state.styles.find(s => s.id === state.selectedBgId) || best;
+      if (!state.bossActive) {
+        document.body.style.backgroundColor = chosenBg ? chosenBg.bgColor : '#0b241d';
+        document.body.style.backgroundImage = chosenBg ? chosenBg.bgImage : 'none';
+      }
+      document.querySelector('.real-btn-top').style.background = best ? best.btnColor : '#10b981';
+      document.querySelector('.real-btn-side').style.background = best ? best.sideColor : '#047857';
+      document.getElementById('btnEmblem').innerHTML = best ? best.emblem : '';
+      document.getElementById('extraTabBtn').style.display = state.styles.some(s => s.bought) ? 'block' : 'none';
+    }
+
+    function switchStyleTab(tab) {
+      state.activeStyleTab = tab;
+      document.querySelectorAll('#styleTabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.getElementById('stylesList').style.display = tab === 'buy' ? 'flex' : 'none';
+      document.getElementById('extraList').style.display = tab === 'extra' ? 'flex' : 'none';
+    }
+    document.querySelectorAll('#styleTabs .tab-btn').forEach(b => b.onclick = () => switchStyleTab(b.dataset.tab));
+
+    const drawers = { shop: document.getElementById('shopDrawer'), styles: document.getElementById('stylesDrawer') };
+    function openDrawer(name) {
+      Object.entries(drawers).forEach(([k, el]) => el.classList.toggle('open', k === name && !el.classList.contains('open')));
+      renderShop();
+      renderStyles();
+      renderExtra();
+    }
+    document.getElementById('shopToggleBtn').onclick = () => openDrawer('shop');
+    document.getElementById('stylesToggleBtn').onclick = () => openDrawer('styles');
+    document.getElementById('closeShop').onclick = () => drawers.shop.classList.remove('open');
+    document.getElementById('closeStyles').onclick = () => drawers.styles.classList.remove('open');
+
+    const gearBtn = document.getElementById('gearBtn');
+    const playerPopover = document.getElementById('playerPopover');
+    gearBtn.onclick = () => { gearBtn.classList.toggle('open'); playerPopover.classList.toggle('open'); };
+
+    function spawnFloat(x, y, txt) {
+      const d = document.createElement('div');
+      d.className = 'float-txt';
+      d.textContent = txt;
+      d.style.left = x + 'px'; d.style.top = y + 'px';
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 750);
+    }
+
+    const coreBtn = document.getElementById('coreBtn');
+    const handActor = document.getElementById('handActor');
+    function triggerFastCursorHit() {
+      handActor.classList.remove('hit');
+      void handActor.offsetWidth;
+      handActor.classList.add('hit');
+    }
+
+    function hitProgress(amount, x, y) {
+      state.score += amount;
+      state.totalClicks++;
+      if (!state.levelReady) {
+        state.levelProgress += amount;
+        if (state.levelProgress >= state.levelGoal) {
+          state.levelProgress = state.levelGoal;
+          state.levelReady = true;
+          document.getElementById('nextLvlBtn').classList.add('ready');
+        }
+      }
+      if (state.bossActive) {
+        state.bossHp = Math.max(0, state.bossHp - amount * 2);
+        if (state.bossHp <= 0) {
+          endBossFight(true);
+        }
+      }
+      spawnFloat(x - 18, y - 26, '+' + Math.floor(amount).toLocaleString('ru-RU'));
+      updateUI();
+    }
+
+    coreBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      unlockAutoMusic();
+      state.held = true;
+      coreBtn.classList.add('held');
+      triggerFastCursorHit();
+      hitProgress(getEffectiveCpc(), e.clientX, e.clientY);
+    });
+    function releaseBtn() {
+      state.held = false;
+      coreBtn.classList.remove('held');
+      handActor.classList.remove('hit');
+    }
+    window.addEventListener('pointerup', releaseBtn);
+    window.addEventListener('pointercancel', releaseBtn);
+
+    // Босс: катсцена, таймер 60 сек, кулдаун 2 мин
+    const bossGateBtn = document.getElementById('bossGateBtn');
+    const bossCutscene = document.getElementById('bossCutscene');
+
+    function startBossFight() {
+      bossCutscene.classList.add('active');
+      setTimeout(() => {
+        bossCutscene.classList.remove('active');
+        state.bossActive = true;
+        state.bossMaxHp = 120000;
+        state.bossHp = 120000;
+        state.bossTimeLeft = 60;
+        coreBtn.style.display = 'none';
+        document.getElementById('bossWrap').classList.add('active');
+        document.body.classList.add('boss-bg');
+        document.body.style.backgroundImage = 'none';
+        updateUI();
+      }, 2200);
+    }
+
+    function endBossFight(won) {
+      state.bossActive = false;
+      document.body.classList.remove('boss-bg');
+      document.getElementById('bossWrap').classList.remove('active');
+      coreBtn.style.display = 'flex';
+      if (won) {
+        state.bossDefeated = true;
+        const reward = Math.max(100000, Math.floor(getEffectiveCps() * 60));
+        state.score += reward;
+        spawnFloat(window.innerWidth / 2 - 40, window.innerHeight / 2 - 40, `ПОБЕДА! +${reward.toLocaleString('ru-RU')}`);
+      } else {
+        state.bossCooldownLeft = 120; // 2 минуты кулдаун
+        spawnFloat(window.innerWidth / 2 - 60, window.innerHeight / 2 - 40, 'ВРЕМЯ ВЫШЛО! Кулдаун 2:00');
+      }
+      applyVisualStyles();
+      updateUI();
+    }
+
+    bossGateBtn.onclick = () => {
+      if (state.level < 25 || state.bossActive || state.bossCooldownLeft > 0) return;
+      startBossFight();
+    };
+    document.getElementById('bossWrap').addEventListener('pointerdown', (e) => hitProgress(getEffectiveCpc() * 1.5, e.clientX, e.clientY));
+
+    // Переход на новый уровень: динамическое масштабирование, чтобы уровни шли примерно за одно и то же время (~28 сек)
+    const nextLvlBtn = document.getElementById('nextLvlBtn');
+    nextLvlBtn.onclick = () => {
+      if (!state.levelReady) return;
+      const bonus = getNextLevelBonus();
+      state.score += bonus;
+      state.level++;
+      state.levelProgress = 0;
+      const currentIncome = Math.max(1, getEffectiveCps() + getEffectiveCpc() * 2);
+      state.levelGoal = Math.max(150, Math.floor(currentIncome * 28));
+      state.levelReady = false;
+      nextLvlBtn.classList.remove('ready');
+      const r = nextLvlBtn.getBoundingClientRect();
+      spawnFloat(r.left + r.width / 2 - 20, r.top - 10, '+' + bonus.toLocaleString('ru-RU'));
+      updateUI();
+    };
+
+    // Перерождение с модальным окном предупреждения (+100%)
+    const rebirthBtn = document.getElementById('rebirthBtn');
+    const rebirthModal = document.getElementById('rebirthModal');
+    const rebirthModalInfo = document.getElementById('rebirthModalInfo');
+
+    rebirthBtn.onclick = () => {
+      if (!state.bossDefeated) return;
+      const nextReb = state.rebirths + 1;
+      rebirthModalInfo.innerHTML = `
+        <div>• Перерождений станет: <strong>${nextReb}</strong> (было ${state.rebirths})</div>
+        <div>• Постоянный бонус: <strong>+${nextReb * 100}%</strong> (множитель x${nextReb + 1})</div>
+        <div>• Бонус действует на <strong>весь доход</strong> (клики и АФК)</div>
+      `;
+      rebirthModal.classList.add('open');
+    };
+    document.getElementById('rebirthCancelBtn').onclick = () => rebirthModal.classList.remove('open');
+    document.getElementById('rebirthConfirmBtn').onclick = () => {
+      rebirthModal.classList.remove('open');
+      state.rebirths++;
+      state.score = 0; state.baseCpc = 1; state.baseCps = 0;
+      state.level = 1; state.levelProgress = 0; state.levelGoal = 150; state.levelReady = false;
+      state.bossDefeated = false; state.bossActive = false; state.bossCooldownLeft = 0;
+      state.selectedBgId = null;
+      state.upgrades.forEach((u, i) => { u.level = 0; u.cost = [20, 65, 240, 900, 3400, 12000][i]; });
+      state.styles.forEach(s => s.bought = false);
+      state.missions = [
+        { id: 'm1', kind: 'clicks', target: 30, reward: 25, baseReward: 25 },
+        { id: 'm2', kind: 'buys', target: 3, reward: 65, baseReward: 65 },
+        { id: 'm3', kind: 'level', target: 3, reward: 140, baseReward: 140 }
+      ];
+      nextLvlBtn.classList.remove('ready');
+      switchStyleTab('buy'); applyVisualStyles(); renderHand(); renderAllLists(); updateUI();
+    };
+
+    const entitiesLayer = document.getElementById('entitiesLayer');
+    let activeBirds = 0, activeHumans = 0;
+    function spawnBirdLoop() {
+      const el = document.createElement('div');
+      el.className = 'bird-walker step-anim';
+      el.innerHTML = `<svg width="48" height="48" viewBox="0 0 60 60"><ellipse cx="28" cy="34" rx="18" ry="12" fill="#facc15"/><circle cx="43" cy="24" r="10" fill="#fde047"/><polygon points="52,23 60,26 52,29" fill="#f97316"/></svg>`;
+      entitiesLayer.appendChild(el);
+      const step = () => {
+        if (state.upgrades[1].level <= 0) { el.style.left = '-90px'; setTimeout(step, 1200); return; }
+        const r = coreBtn.getBoundingClientRect();
+        const cx = r.left + r.width / 2 - 24 + (Math.random() * 60 - 30);
+        const cy = r.top + 18 + (Math.random() * 30 - 15);
+        el.style.left = cx + 'px'; el.style.top = cy + 'px';
+        setTimeout(() => {
+          el.classList.add('peck');
+          const gain = Math.max(1, state.upgrades[1].level * 2 * getRebirthMult());
+          state.score += gain;
+          spawnFloat(cx + 12, cy - 10, '+' + Math.floor(gain));
+          setTimeout(() => { el.classList.remove('peck'); el.style.left = (Math.random() > 0.5 ? window.innerWidth + 90 : -90) + 'px'; }, 420);
+        }, 900);
+        setTimeout(step, 2600);
+      };
+      step();
+    }
+    function spawnHumanLoop() {
+      const el = document.createElement('div');
+      el.className = 'human-walker step-anim';
+      el.innerHTML = `<svg width="46" height="70" viewBox="0 0 48 72"><rect x="14" y="22" width="20" height="28" rx="8" fill="#38bdf8"/><circle cx="26" cy="12" r="10" fill="#fed7aa"/><rect x="15" y="49" width="7" height="20" rx="3" fill="#0f172a"/><rect x="27" y="49" width="7" height="20" rx="3" fill="#1e293b"/></svg>`;
+      entitiesLayer.appendChild(el);
+      const walk = () => {
+        if (state.upgrades[2].level <= 0) { el.style.left = '-90px'; setTimeout(walk, 1400); return; }
+        const r = coreBtn.getBoundingClientRect();
+        const baseY = r.bottom - 52;
+        el.style.transition = 'none'; el.style.left = '-70px'; el.style.top = baseY + 'px';
+        requestAnimationFrame(() => {
+          el.style.transition = 'left 1.6s linear, top .35s ease';
+          el.style.left = (r.left + r.width / 2 - 23) + 'px'; el.style.top = (r.top + 8) + 'px';
+        });
+        setTimeout(() => {
+          const gain = Math.max(2, state.upgrades[2].level * 7 * getRebirthMult());
+          state.score += gain;
+          spawnFloat(r.left + r.width / 2, r.top - 12, '+' + Math.floor(gain));
+          setTimeout(() => { el.style.left = (window.innerWidth + 90) + 'px'; el.style.top = baseY + 'px'; }, 350);
+        }, 1650);
+        setTimeout(walk, 3900);
+      };
+      walk();
+    }
+    function syncWalkers() {
+      if (state.upgrades[1].level > 0 && activeBirds === 0) { activeBirds = 1; spawnBirdLoop(); }
+      if (state.upgrades[2].level > 0 && activeHumans === 0) { activeHumans = 1; spawnHumanLoop(); }
+    }
+
+    function renderShop() {
+      const list = document.getElementById('shopList');
+      list.innerHTML = '';
+      state.upgrades.forEach((u, idx) => {
+        const prev = idx > 0 ? state.upgrades[idx - 1] : null;
+        const unlocked = !prev || prev.level >= 10;
+        const costVisible = !prev || prev.level >= 5;
+        const canBuy = unlocked && state.score >= u.cost;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-card ' + (canBuy ? 'can-buy' : 'locked');
+        btn.innerHTML = `<div><div style="font-weight:800;">${u.name} (Ур. ${u.level})</div><div style="font-size:12px;color:#cbd5e1;">${u.desc}${!unlocked ? ` • нужно 10 ур. «${prev.name}»` : ''}</div></div><div class="item-cost">${costVisible ? u.cost.toLocaleString('ru-RU') : '???'}</div>`;
+        btn.onclick = () => {
+          if (!unlocked || state.score < u.cost) return;
+          state.score -= u.cost; u.level++; u.cost = Math.floor(u.cost * u.mult); state.totalBuys++;
+          if (u.type === 'click') state.baseCpc += u.power; else state.baseCps += u.power;
+          renderHand(); syncWalkers(); renderShop(); updateUI();
+        };
+        list.appendChild(btn);
+      });
+    }
+
+    function renderStyles() {
+      const list = document.getElementById('stylesList');
+      list.innerHTML = '';
+      state.styles.forEach(s => {
+        const canBuy = !s.bought && state.score >= s.cost;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-card ' + (s.bought ? 'owned' : (canBuy ? 'can-buy' : 'locked'));
+        btn.innerHTML = `<div><div style="font-weight:800;">${s.name}</div><div style="font-size:12px;color:#cbd5e1;">${s.desc}</div></div><div class="item-cost">${s.bought ? 'Куплено' : s.cost.toLocaleString('ru-RU')}</div>`;
+        btn.onclick = () => {
+          if (s.bought || state.score < s.cost) return;
+          state.score -= s.cost; s.bought = true; state.selectedBgId = s.id;
+          applyVisualStyles(); renderStyles(); renderExtra(); updateUI();
+        };
+        list.appendChild(btn);
+      });
+    }
+
+    function renderExtra() {
+      const list = document.getElementById('extraList');
+      list.innerHTML = '';
+      state.styles.filter(s => s.bought).forEach(s => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'item-card bg-choice ' + (state.selectedBgId === s.id ? 'active' : '');
+        btn.innerHTML = `<div><div style="font-weight:800;">Фон: ${s.name}</div><div style="font-size:12px;color:#cbd5e1;">+${Math.round(s.bgBonus * 100)}% АФК</div></div><div class="item-cost">${state.selectedBgId === s.id ? 'Выбран' : 'Выбрать'}</div>`;
+        btn.onclick = () => { state.selectedBgId = s.id; applyVisualStyles(); renderExtra(); };
+        list.appendChild(btn);
+      });
+    }
+
+    function getMissionCur(m) {
+      if (m.kind === 'clicks') return state.totalClicks;
+      if (m.kind === 'buys') return state.totalBuys;
+      return state.level;
+    }
+
+    function renderMissions(refreshedId = null) {
+      const list = document.getElementById('missionsList');
+      list.innerHTML = '';
+      state.missions.forEach(m => {
+        const cur = getMissionCur(m);
+        const done = cur >= m.target;
+        const label = m.kind === 'clicks' ? 'Клики' : (m.kind === 'buys' ? 'Покупки' : 'Уровень');
+        const card = document.createElement('div');
+        card.className = 'mission-card' + (refreshedId === m.id ? ' refresh' : '');
+        card.innerHTML = `<div class="mission-title">${label}: ${Math.min(cur, m.target)} / ${m.target}</div><div class="mission-sub">Награда: +${m.reward.toLocaleString('ru-RU')}</div>`;
+        if (done) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'mission-claim';
+          b.textContent = 'Забрать';
+          b.onclick = () => {
+            if (card.classList.contains('claiming')) return;
+            card.classList.add('claiming');
+            setTimeout(() => {
+              state.score += m.reward;
+              m.target = Math.floor(m.target * 1.65) + 5;
+              m.baseReward = Math.floor(m.baseReward * 1.45);
+              m.reward = calcMissionReward(m);
+              renderMissions(m.id);
+              updateUI();
+            }, 260);
+          };
+          card.appendChild(b);
+        }
+        list.appendChild(card);
+      });
+    }
+
+    function renderAllLists() { renderShop(); renderStyles(); renderExtra(); renderMissions(); }
+
+    let lastShopSig = '';
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function updateUI() {
+      document.getElementById('score').textContent = Math.floor(state.score).toLocaleString('ru-RU');
+      document.getElementById('cpc').textContent = getEffectiveCpc().toLocaleString('ru-RU');
+      document.getElementById('cps').textContent = Math.floor(getEffectiveCps()).toLocaleString('ru-RU');
+      const best = getBestOwnedStyle();
+      document.getElementById('styleBonusTxt').textContent = best ? `+${Math.round(best.btnBonus * 100)}% клик / +${Math.round(best.bgBonus * 100)}% АФК` : '0% клик / 0% АФК';
+      document.getElementById('lvlTitle').textContent = `Уровень ${state.level}`;
+      document.getElementById('rebirthBonus').textContent = `Перерождений: ${state.rebirths} (+${state.rebirths * 100}%)`;
+      document.getElementById('lvlFill').style.width = Math.min(100, (state.levelProgress / state.levelGoal) * 100) + '%';
+      document.getElementById('lvlProgText').textContent = `${Math.floor(state.levelProgress).toLocaleString('ru-RU')} / ${state.levelGoal.toLocaleString('ru-RU')}`;
+
+      const nextBonus = getNextLevelBonus();
+      document.getElementById('lvlBonusPreview').textContent = `Бонус +10%: +${nextBonus.toLocaleString('ru-RU')}`;
+      nextLvlBtn.textContent = `След. уровень → (+${nextBonus.toLocaleString('ru-RU')})`;
+
+      document.getElementById('bossHpFill').style.width = Math.max(0, (state.bossHp / state.bossMaxHp) * 100) + '%';
+      document.getElementById('bossHpText').textContent = `${Math.ceil(state.bossHp).toLocaleString('ru-RU')} / ${state.bossMaxHp.toLocaleString('ru-RU')}`;
+      document.getElementById('bossTimer').textContent = formatMMSS(state.bossTimeLeft);
+
+      const bossUnlocked = state.level >= 25 && state.bossCooldownLeft <= 0;
+      bossGateBtn.disabled = !bossUnlocked || state.bossActive;
+      bossGateBtn.classList.toggle('unlocked', bossUnlocked);
+      if (state.level < 25) {
+        bossGateBtn.textContent = 'Откроется на 25 лвл';
+      } else if (state.bossActive) {
+        bossGateBtn.textContent = 'Босс в бою';
+      } else if (state.bossCooldownLeft > 0) {
+        bossGateBtn.textContent = `Кулдаун: ${formatMMSS(state.bossCooldownLeft)}`;
+      } else {
+        bossGateBtn.textContent = 'Босс 25 LVL';
+      }
+
+      rebirthBtn.disabled = !state.bossDefeated;
+      rebirthBtn.classList.toggle('ready', state.bossDefeated);
+
+      const shopSig = state.upgrades.map((u, idx) => {
+        const prev = idx > 0 ? state.upgrades[idx - 1] : null;
+        const unlocked = !prev || prev.level >= 10;
+        return `${u.level}:${unlocked && state.score >= u.cost ? 1 : 0}`;
+      }).join('|') + '#' + state.styles.map(s => `${s.bought ? 1 : 0}:${state.score >= s.cost ? 1 : 0}`).join('|');
+      if (shopSig !== lastShopSig) {
+        lastShopSig = shopSig;
+        renderShop();
+        renderStyles();
+      }
+    }
+
+    let lastMissionSig = '';
+    setInterval(() => {
+      const cps = getEffectiveCps();
+      if (cps > 0) {
+        const inc = cps / 5;
+        state.score += inc;
+        if (!state.levelReady) {
+          state.levelProgress += inc;
+          if (state.levelProgress >= state.levelGoal) {
+            state.levelProgress = state.levelGoal; state.levelReady = true;
+            nextLvlBtn.classList.add('ready');
+          }
+        }
+      }
+      if (state.bossActive) {
+        state.bossTimeLeft -= 0.2;
+        if (state.bossTimeLeft <= 0) {
+          state.bossTimeLeft = 0;
+          endBossFight(false);
+        }
+      }
+      if (state.bossCooldownLeft > 0) {
+        state.bossCooldownLeft = Math.max(0, state.bossCooldownLeft - 0.2);
+      }
+
+      const sig = state.missions.map(m => `${Math.min(getMissionCur(m), m.target)}/${m.target}:${m.reward}`).join('|');
+      if (sig !== lastMissionSig) { lastMissionSig = sig; renderMissions(); }
+      updateUI();
+    }, 200);
+
+    // Плеер с разными BPM/битами
+    const TRACK_SEC = 180;
+    const tracks = [
+      {
+        name: '♪ Funky 112 BPM', src: '', bpm: 112, wave: 'triangle',
+        kick:  [1,0,0,0, 1,0,1,0, 1,0,0,0, 1,0,0,1],
+        snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+        hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+        bass:  [110,0,0,110, 130.8,0,146.8,0, 164.8,0,0,146.8, 130.8,0,98,0],
+        lead:  [440,0,523.2,0, 659.2,587.3,0,440, 523.2,0,659.2,783.9, 659.2,0,523.2,0]
+      },
+      {
+        name: '♪ House 128 BPM', src: '', bpm: 128, wave: 'sawtooth',
+        kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+        snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+        hat:   [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,1],
+        bass:  [130.8,0,130.8,196, 130.8,0,174.6,0, 196,0,196,246.9, 174.6,0,146.8,0],
+        lead:  [0,0,523.2,659.2, 0,0,783.9,0, 0,0,659.2,880, 783.9,659.2,587.3,0]
+      },
+      {
+        name: '♪ BoomBap 94 BPM', src: '', bpm: 94, wave: 'sine',
+        kick:  [1,0,0,1, 0,0,1,0, 1,0,0,0, 0,1,0,0],
+        snare: [0,0,0,0, 1,0,0,0, 0,0,0,1, 1,0,0,0],
+        hat:   [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+        bass:  [87.3,0,0,87.3, 98,0,0,0, 110,0,0,98, 87.3,0,73.4,0],
+        lead:  [349.2,0,0,392, 440,0,523.2,0, 440,0,392,0, 329.6,0,293.6,0]
+      },
+      {
+        name: '♪ Hyper 144 BPM', src: '', bpm: 144, wave: 'square',
+        kick:  [1,0,1,0, 1,0,0,0, 1,0,1,0, 1,0,1,0],
+        snare: [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,1,0],
+        hat:   [1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1],
+        bass:  [146.8,146.8,0,146.8, 220,0,196,0, 164.8,164.8,0,164.8, 246.9,0,220,0],
+        lead:  [587.3,0,783.9,880, 783.9,587.3,0,659.2, 783.9,880,1046.5,880, 783.9,659.2,587.3,0]
+      }
+    ];
+
+    let tIdx = 0, playing = true, sec = 0, step16 = 0;
+    let audioCtx = null, masterGain = null, noiseBuffer = null, stepTimer = null;
+    const audioEl = new Audio();
+    audioEl.preload = 'metadata';
+
+    const seekBar = document.getElementById('seekBar');
+    const volBar = document.getElementById('volBar');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = volBar.value / 100;
+        masterGain.connect(audioCtx.destination);
+        const len = audioCtx.sampleRate * 0.25;
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    function playKick(now) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+      g.gain.setValueAtTime(0.32, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + 0.17);
+    }
+
+    function playSnare(now) {
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1600;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.14, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      src.connect(filter); filter.connect(g); g.connect(masterGain);
+      src.start(now); src.stop(now + 0.14);
+    }
+
+    function playHat(now) {
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 6500;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      src.connect(filter); filter.connect(g); g.connect(masterGain);
+      src.start(now); src.stop(now + 0.05);
+    }
+
+    function playTone(now, freq, type, gainVal, dur) {
+      if (!freq) return;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    }
+
+    function fmt(s) { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+    function updateTrackUI() {
+      const tr = tracks[tIdx];
+      document.getElementById('trackTitle').textContent = tr.name;
+      const dur = tr.src && isFinite(audioEl.duration) && audioEl.duration > 0 ? Math.floor(audioEl.duration) : TRACK_SEC;
+      seekBar.max = dur;
+      seekBar.value = Math.min(sec, dur);
+      document.getElementById('trackTime').textContent = `${fmt(sec)} / ${fmt(dur)}`;
+      playPauseBtn.textContent = playing ? '⏸' : '▶';
+    }
+
+    function stopStepLoop() {
+      if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+    }
+
+    function startStepLoop() {
+      stopStepLoop();
+      const tr = tracks[tIdx];
+      const stepMs = (60 / tr.bpm / 4) * 1000;
+      stepTimer = setInterval(() => {
+        if (!playing || tr.src) return;
+        ensureAudio();
+        if (!audioCtx || audioCtx.state !== 'running') return;
+        const i = step16 % 16;
+        const now = audioCtx.currentTime;
+        if (tr.kick[i]) playKick(now);
+        if (tr.snare[i]) playSnare(now);
+        if (tr.hat[i]) playHat(now);
+        if (tr.bass[i]) playTone(now, tr.bass[i], 'triangle', 0.14, (stepMs / 1000) * 1.3);
+        if (tr.lead[i]) playTone(now, tr.lead[i], tr.wave, tr.wave === 'square' ? 0.025 : 0.055, (stepMs / 1000) * 1.1);
+        step16++;
+      }, stepMs);
+    }
+
+    function unlockAutoMusic() {
+      if (!playing) return;
+      const tr = tracks[tIdx];
+      if (tr.src) {
+        audioEl.play().catch(() => {});
+      } else {
+        ensureAudio();
+        if (!stepTimer) startStepLoop();
+      }
+    }
+
+    function loadTrack(idx, autoPlay) {
+      tIdx = (idx + tracks.length) % tracks.length;
+      sec = 0; step16 = 0;
+      const tr = tracks[tIdx];
+      audioEl.pause();
+      stopStepLoop();
+      if (tr.src) {
+        audioEl.src = tr.src;
+        audioEl.currentTime = 0;
+        if (autoPlay) audioEl.play().catch(() => {});
+      } else {
+        audioEl.removeAttribute('src');
+        if (autoPlay) { ensureAudio(); startStepLoop(); }
+      }
+      updateTrackUI();
+    }
+
+    playPauseBtn.onclick = () => {
+      const tr = tracks[tIdx];
+      if (!playing) {
+        playing = true;
+        if (tr.src) audioEl.play().catch(() => {});
+        else { ensureAudio(); startStepLoop(); }
+      } else {
+        playing = false;
+        audioEl.pause();
+        stopStepLoop();
+      }
+      updateTrackUI();
+    };
+    document.getElementById('nextTrack').onclick = () => { unlockAutoMusic(); loadTrack(tIdx + 1, playing); };
+    document.getElementById('prevTrack').onclick = () => { unlockAutoMusic(); loadTrack(tIdx - 1, playing); };
+    seekBar.oninput = () => {
+      sec = Number(seekBar.value);
+      if (tracks[tIdx].src && isFinite(audioEl.duration)) audioEl.currentTime = sec;
+      updateTrackUI();
+    };
+    volBar.oninput = () => {
+      const v = volBar.value / 100;
+      audioEl.volume = v;
+      if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.05);
+    };
+    audioEl.addEventListener('timeupdate', () => {
+      if (!tracks[tIdx].src) return;
+      sec = Math.floor(audioEl.currentTime);
+      updateTrackUI();
+    });
+    audioEl.addEventListener('ended', () => loadTrack(tIdx + 1, true));
+
+    window.addEventListener('pointerdown', unlockAutoMusic, { once: true });
+    window.addEventListener('keydown', unlockAutoMusic, { once: true });
+
+    setInterval(() => {
+      if (!playing || tracks[tIdx].src) return;
+      sec++;
+      if (sec >= TRACK_SEC) { loadTrack(tIdx + 1, true); return; }
+      updateTrackUI();
+    }, 1000);
+
+    renderHand();
+    applyVisualStyles();
+    renderAllLists();
+    updateTrackUI();
+    updateUI();
+    unlockAutoMusic();
+  </script>
+</body>
+</html>
