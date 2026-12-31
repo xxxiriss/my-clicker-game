@@ -16,9 +16,8 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - run: npx electron-builder --win --x64 --publish=never
+      - run: npx electron-builder --win --x64 --publish off
       - uses: actions/upload-artifact@v4
         with:
           name: clicker-windows-exe
           path: dist/*.exe
-
