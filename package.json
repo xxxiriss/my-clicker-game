@@ -12,6 +12,7 @@
   "build": {
     "appId": "com.xxxiriss.clicker3d",
     "productName": "3D Clicker",
+    "publish": "never",
     "files": [
       "main.js",
       "index.html"
