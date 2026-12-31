@@ -1,6 +1,8 @@
 {
   "name": "clicker-3d",
   "version": "1.0.0",
+  "description": "3D Clicker",
+  "author": "xxxiriss",
   "main": "main.js",
   "scripts": {
     "dist": "electron-builder --win --x64"
@@ -12,13 +14,17 @@
   "build": {
     "appId": "com.xxxiriss.clicker3d",
     "productName": "3D Clicker",
-    "publish": "never",
+    "publish": [],
     "files": [
       "main.js",
       "index.html"
     ],
     "win": {
       "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
     }
   }
 }
