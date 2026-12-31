@@ -19,5 +19,3 @@ jobs:
         with:
           name: clicker-windows-exe
           path: dist/*.exe
-
-
